@@ -1,3 +1,4 @@
+import os
 import time
 import statistics
 import json
@@ -344,7 +345,6 @@ class Inference:
     
 
 if __name__ == "__main__":
-    import os
     # os.environ["CUDA_VISIBLE_DEVICES"] = "0,1"
     
     # Create an Inference instance with the specified model directory.
