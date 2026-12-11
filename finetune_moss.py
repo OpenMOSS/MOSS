@@ -23,12 +23,13 @@ logging.basicConfig(level='INFO')
 
 
 class SFTDataset(Dataset):
-    def __init__(self, data_dir, tokenizer, data_type='train'):
+    def __init__(self, data_dir, tokenizer, data_type='train', max_seq_len=2048):
         super().__init__()
 
         self.data_dir = data_dir
         self.tokenizer = tokenizer
         self.data_type = data_type
+        self.max_seq_len = max_seq_len
 
         self.data = []
         # We do not calculate losses for the meta instruction or results returned by plugins
@@ -75,7 +76,7 @@ class SFTDataset(Dataset):
 
                             cur_turn_ids.extend(cur_ids)
 
-                        if len(input_ids + cur_turn_ids) > 2048:
+                        if len(input_ids + cur_turn_ids) > self.max_seq_len:
                             break
 
                         input_ids.extend(cur_turn_ids)
@@ -84,7 +85,7 @@ class SFTDataset(Dataset):
                     if len(input_ids) == len(instruction_ids):
                         continue
 
-                    assert len(input_ids) > 0 and len(input_ids) <= 2048
+                    assert len(input_ids) > 0 and len(input_ids) <= self.max_seq_len
 
                     self.data.append(input_ids)
                     self.no_loss_spans.append(no_loss_spans)
@@ -198,10 +199,10 @@ def train(args):
 
     optimizer = torch.optim.AdamW(optimizer_grouped_parameters, lr=args.learning_rate)
 
-    train_dataset = SFTDataset(args.data_dir, tokenizer)
+    train_dataset = SFTDataset(args.data_dir, tokenizer, max_seq_len=args.max_seq_len)
     train_dataloader = DataLoader(train_dataset, batch_size=args.train_bsz_per_gpu, shuffle=True, drop_last=True, collate_fn=train_dataset.collate_fn)
 
-    val_dataset = SFTDataset(args.data_dir, tokenizer, data_type='val')
+    val_dataset = SFTDataset(args.data_dir, tokenizer, data_type='val', max_seq_len=args.max_seq_len)
     val_dataloader = DataLoader(val_dataset, batch_size=args.eval_bsz_per_gpu, shuffle=False, drop_last=True, collate_fn=train_dataset.collate_fn)
 
     num_training_steps = (len(train_dataloader) * args.n_epochs) // accelerator.gradient_accumulation_steps
